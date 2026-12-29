@@ -1,23 +1,13 @@
 {% load static %}
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
-
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#212529">
 
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1"
-    >
-
-    <title>
-        {% block title %}
-            Pluviômetro
-        {% endblock %}
-    </title>
-
+    <title>{% block title %}Pluviômetro{% endblock %}</title>
 
     <!-- Bootstrap -->
     <link
@@ -25,13 +15,11 @@
         rel="stylesheet"
     >
 
-
     <!-- Bootstrap Icons -->
     <link
         rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"
     >
-
 
     <!-- CSS principal -->
     <link
@@ -39,51 +27,27 @@
         href="{% static 'pluviometro/css/base.css' %}"
     >
 
-
-    {% block extra_css %}
-    {% endblock %}
-
+    {% block extra_css %}{% endblock %}
 </head>
 
-
 <body>
-
     {% include "pluviometro/includes/navbar.html" %}
 
-
     <main>
-
         {% include "pluviometro/includes/mensagens.html" %}
-
-
-        {% block content %}
-        {% endblock %}
-
+        {% block content %}{% endblock %}
     </main>
 
-
     <footer class="container text-center py-4">
-
         <small class="text-muted">
-
             <i class="bi bi-cloud-rain me-1"></i>
-
             Sistema de monitoramento pluviométrico
-
         </small>
-
     </footer>
 
-
     <!-- Bootstrap JS -->
-    <script
-        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js">
-    </script>
-
-
-    {% block extra_js %}
-    {% endblock %}
-
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_js %}{% endblock %}
 </body>
 
 </html>

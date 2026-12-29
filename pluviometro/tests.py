@@ -171,3 +171,15 @@ class LeiturasAPITests(TestCase):
         resp = self.client.post(reverse("delete_leitura", args=[leitura.pk]))
         self.assertEqual(resp.status_code, status.HTTP_302_FOUND)
         self.assertEqual(Leitura.objects.count(), 1)
+
+    def test_dashboard_e_lista_renderizam_200(self):
+        Leitura.objects.create(
+            dispositivo="PLUVIO-001", pulsos=2, chuva_mm=Decimal("0.500")
+        )
+        resp_dash = self.client.get(reverse("dashboard"))
+        self.assertEqual(resp_dash.status_code, status.HTTP_200_OK)
+        self.assertContains(resp_dash, "chuva-hoje")
+
+        resp_lista = self.client.get(reverse("lista_leituras"))
+        self.assertEqual(resp_lista.status_code, status.HTTP_200_OK)
+        self.assertContains(resp_lista, "PLUVIO-001")

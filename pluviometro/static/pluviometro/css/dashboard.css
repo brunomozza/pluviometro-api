@@ -1,0 +1,73 @@
+.stat-card .card-body {
+    padding: 1rem 1.1rem;
+}
+
+.stat-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #6c757d;
+}
+
+.stat-value {
+    font-size: clamp(1.25rem, 4.5vw, 1.75rem);
+    font-weight: 700;
+    line-height: 1.2;
+    color: #212529;
+    word-break: break-word;
+}
+
+.stat-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+}
+
+.last-reading {
+    font-size: clamp(1.1rem, 4vw, 1.35rem);
+    font-weight: 600;
+    color: #212529;
+}
+
+.status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    vertical-align: middle;
+}
+
+.chart-container {
+    position: relative;
+    height: 240px;
+}
+
+#periodo-grafico {
+    width: 100%;
+}
+
+@media (min-width: 576px) {
+    .stat-card .card-body {
+        padding: 1.25rem;
+    }
+
+    .stat-icon {
+        width: 46px;
+        height: 46px;
+        font-size: 1.35rem;
+    }
+
+    .chart-container {
+        height: 350px;
+    }
+
+    #periodo-grafico {
+        width: auto;
+    }
+}
