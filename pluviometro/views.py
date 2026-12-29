@@ -198,6 +198,9 @@ class ResumoLeiturasView(APIView):
         )
         inicio_dia = inicio_dia_local.astimezone(timezone.get_current_timezone())
         inicio_hora = agora - timedelta(hours=1)
+        inicio_24h = agora - timedelta(hours=24)
+        inicio_7d = agora - timedelta(days=7)
+        inicio_30d = agora - timedelta(days=30)
         inicio_mes_local = agora_local.replace(
             day=1, hour=0, minute=0, second=0, microsecond=0
         )
@@ -206,6 +209,15 @@ class ResumoLeiturasView(APIView):
         base = Leitura.objects.filter(dispositivo=dispositivo)
         hoje = base.filter(data_hora__gte=inicio_dia).aggregate(total=Sum("chuva_mm"))
         ultima_hora = base.filter(data_hora__gte=inicio_hora).aggregate(
+            total=Sum("chuva_mm")
+        )
+        ultimas_24h = base.filter(data_hora__gte=inicio_24h).aggregate(
+            total=Sum("chuva_mm")
+        )
+        ultimos_7d = base.filter(data_hora__gte=inicio_7d).aggregate(
+            total=Sum("chuva_mm")
+        )
+        ultimos_30d = base.filter(data_hora__gte=inicio_30d).aggregate(
             total=Sum("chuva_mm")
         )
         mes = base.filter(data_hora__gte=inicio_mes).aggregate(total=Sum("chuva_mm"))
@@ -228,6 +240,9 @@ class ResumoLeiturasView(APIView):
                 "dispositivo": dispositivo,
                 "chuva_hoje": float(hoje["total"] or 0),
                 "chuva_ultima_hora": float(ultima_hora["total"] or 0),
+                "chuva_24h": float(ultimas_24h["total"] or 0),
+                "chuva_7d": float(ultimos_7d["total"] or 0),
+                "chuva_30d": float(ultimos_30d["total"] or 0),
                 "chuva_mes": float(mes["total"] or 0),
                 "pulsos": total["pulsos"] or 0,
                 "chuva_total": float(total["chuva"] or 0),

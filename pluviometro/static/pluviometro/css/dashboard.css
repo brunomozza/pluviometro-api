@@ -1,38 +1,131 @@
+.hero-station {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #ffffff;
+    border: 0;
+    border-radius: 1.25rem;
+}
+
+.hero-station .form-select {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 0.75rem;
+    font-weight: 600;
+}
+
+.hero-station .form-select option {
+    color: #0f172a;
+    background-color: #ffffff;
+}
+
+.hero-station .form-select:focus {
+    box-shadow: 0 0 0 0.2rem rgba(56, 189, 248, 0.35);
+    border-color: rgba(56, 189, 248, 0.6);
+}
+
+.stat-card {
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
 .stat-card .card-body {
-    padding: 1rem 1.1rem;
+    padding: 1rem 1.05rem;
 }
 
 .stat-label {
-    font-size: 0.8rem;
-    font-weight: 600;
+    font-size: 0.75rem;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
-    color: #6c757d;
+    letter-spacing: 0.04em;
+    color: #64748b;
 }
 
 .stat-value {
-    font-size: clamp(1.25rem, 4.5vw, 1.75rem);
-    font-weight: 700;
+    font-size: clamp(1.25rem, 4.4vw, 1.7rem);
+    font-weight: 800;
     line-height: 1.2;
-    color: #212529;
+    color: #0f172a;
     word-break: break-word;
 }
 
 .stat-icon {
-    width: 40px;
-    height: 40px;
+    width: 38px;
+    height: 38px;
     border-radius: 0.75rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.2rem;
+    font-size: 1.15rem;
     flex-shrink: 0;
 }
 
-.last-reading {
-    font-size: clamp(1.1rem, 4vw, 1.35rem);
+.period-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.65rem;
+}
+
+.period-pill {
+    background-color: #f8fafc;
+    border: 1px solid rgba(15, 23, 42, 0.07);
+    border-radius: 0.9rem;
+    padding: 0.75rem 0.65rem;
+    text-align: center;
+}
+
+.period-pill-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    margin-bottom: 0.25rem;
+}
+
+.period-pill-value {
+    font-size: clamp(1rem, 3.2vw, 1.25rem);
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.segmented-control {
+    display: inline-flex;
+    background-color: #f1f5f9;
+    padding: 0.25rem;
+    border-radius: 0.8rem;
+    gap: 0.2rem;
+    width: 100%;
+}
+
+.segmented-control .btn {
+    flex: 1 1 0;
+    border: 0;
+    border-radius: 0.6rem;
+    font-size: 0.85rem;
     font-weight: 600;
-    color: #212529;
+    color: #475569;
+    padding: 0.45rem 0.75rem;
+    min-height: 38px;
+    background: transparent;
+}
+
+.segmented-control .btn.active {
+    background-color: #ffffff;
+    color: #0284c7;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.quick-chip {
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 0.4rem 0.85rem;
+    min-height: 36px !important;
+}
+
+.last-reading {
+    font-size: clamp(1.05rem, 3.8vw, 1.3rem);
+    font-weight: 700;
+    color: #0f172a;
 }
 
 .status-dot {
@@ -48,26 +141,26 @@
     height: 240px;
 }
 
-#periodo-grafico {
-    width: 100%;
-}
-
 @media (min-width: 576px) {
     .stat-card .card-body {
         padding: 1.25rem;
     }
 
     .stat-icon {
-        width: 46px;
-        height: 46px;
-        font-size: 1.35rem;
+        width: 44px;
+        height: 44px;
+        font-size: 1.3rem;
+    }
+
+    .segmented-control {
+        width: auto;
+    }
+
+    .segmented-control .btn {
+        flex: 0 0 auto;
     }
 
     .chart-container {
-        height: 350px;
-    }
-
-    #periodo-grafico {
-        width: auto;
+        height: 340px;
     }
 }

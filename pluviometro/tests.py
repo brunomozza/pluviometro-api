@@ -147,6 +147,9 @@ class LeiturasAPITests(TestCase):
         self.assertEqual(resp_resumo.status_code, status.HTTP_200_OK)
         self.assertEqual(resp_resumo.data["pulsos"], 4)
         self.assertEqual(resp_resumo.data["chuva_total"], 1.0)
+        self.assertEqual(resp_resumo.data["chuva_24h"], 1.0)
+        self.assertEqual(resp_resumo.data["chuva_7d"], 1.0)
+        self.assertEqual(resp_resumo.data["chuva_30d"], 1.0)
 
         inicio = (agora - timedelta(hours=1)).isoformat()
         fim = (agora + timedelta(hours=1)).isoformat()

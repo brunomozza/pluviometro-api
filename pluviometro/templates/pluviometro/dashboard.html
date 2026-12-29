@@ -12,57 +12,50 @@
 {% block content %}
 <div class="container py-3 py-md-4">
 
-    <!-- Seleção de dispositivo -->
-    <div class="card dashboard-card shadow-sm mb-3 mb-md-4">
-        <div class="card-body py-3">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <div class="flex-grow-1" style="max-width: 320px;">
-                    <label for="select-dispositivo" class="form-label small fw-semibold text-muted mb-1">
-                        Pluviômetro
-                    </label>
-                    <select id="select-dispositivo" class="form-select">
-                        <option value="PLUVIO-001">PLUVIO-001</option>
-                    </select>
+    <!-- Cabeçalho da estação -->
+    <div class="card hero-station shadow-sm mb-3 mb-md-4">
+        <div class="card-body p-3 p-md-4">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-circle bg-white bg-opacity-10 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 48px; height: 48px;">
+                        <i class="bi bi-cloud-rain-heavy fs-4 text-info"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="small text-white-50 fw-semibold text-uppercase" style="letter-spacing: 0.05em;">
+                            Estação ativa
+                        </div>
+                        <select id="select-dispositivo" class="form-select mt-1" aria-label="Selecionar pluviômetro">
+                            <option value="PLUVIO-001">PLUVIO-001</option>
+                        </select>
+                    </div>
                 </div>
 
-                <span class="badge text-bg-success px-3 py-2 align-self-end">
-                    <span class="status-dot bg-white me-1"></span>
-                    Online
-                </span>
+                <div class="d-flex justify-content-between justify-content-sm-end align-items-center gap-3">
+                    <div class="text-sm-end">
+                        <div class="small text-white-50">Última leitura</div>
+                        <div id="ultima-leitura" class="fw-semibold small">--</div>
+                    </div>
+                    <span class="badge rounded-pill text-bg-success px-3 py-2">
+                        <span class="status-dot bg-white me-1"></span>
+                        Online
+                    </span>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- Indicadores principais (grade 2x2 no celular) -->
-    <div class="row g-2 g-sm-3 g-md-4 mb-3 mb-md-4">
-
-        <!-- Chuva hoje -->
-        <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start gap-2">
-                        <div class="min-w-0">
-                            <div class="stat-label mb-1">Chuva hoje</div>
-                            <div id="chuva-hoje" class="stat-value">--</div>
-                            <small class="text-muted d-none d-sm-inline">acumulado diário</small>
-                        </div>
-                        <div class="stat-icon bg-primary-subtle text-primary">
-                            <i class="bi bi-cloud-rain"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="row g-2 g-sm-3 mb-3">
 
         <!-- Última hora -->
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm h-100">
+            <div class="card stat-card h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <div class="min-w-0">
                             <div class="stat-label mb-1">Última hora</div>
                             <div id="chuva-hora" class="stat-value">--</div>
-                            <small class="text-muted d-none d-sm-inline">acumulado</small>
+                            <small class="text-muted d-none d-sm-inline">últimos 60 min</small>
                         </div>
                         <div class="stat-icon bg-info-subtle text-info">
                             <i class="bi bi-clock-history"></i>
@@ -72,9 +65,45 @@
             </div>
         </div>
 
+        <!-- Chuva hoje -->
+        <div class="col-6 col-xl-3">
+            <div class="card stat-card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="min-w-0">
+                            <div class="stat-label mb-1">Hoje</div>
+                            <div id="chuva-hoje" class="stat-value">--</div>
+                            <small class="text-muted d-none d-sm-inline">desde 00:00</small>
+                        </div>
+                        <div class="stat-icon bg-primary-subtle text-primary">
+                            <i class="bi bi-cloud-rain"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Últimas 24h -->
+        <div class="col-6 col-xl-3">
+            <div class="card stat-card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="min-w-0">
+                            <div class="stat-label mb-1">Últimas 24h</div>
+                            <div id="chuva-24h" class="stat-value">--</div>
+                            <small class="text-muted d-none d-sm-inline">janela móvel</small>
+                        </div>
+                        <div class="stat-icon bg-indigo-subtle text-primary" style="background-color: #e0e7ff;">
+                            <i class="bi bi-droplet-half"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Este mês -->
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm h-100">
+            <div class="card stat-card h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <div class="min-w-0">
@@ -90,106 +119,110 @@
             </div>
         </div>
 
-        <!-- Total -->
-        <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start gap-2">
-                        <div class="min-w-0">
-                            <div class="stat-label mb-1">Total</div>
-                            <div id="chuva-total" class="stat-value">--</div>
-                            <small class="text-muted d-none d-sm-inline">desde o início</small>
-                        </div>
-                        <div class="stat-icon bg-success-subtle text-success">
-                            <i class="bi bi-bar-chart-line"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
     </div>
 
-    <!-- Gráfico e Última leitura -->
-    <div class="row g-3 g-md-4 mb-3 mb-md-4">
+    <!-- Faixa de períodos pré-definidos estendidos -->
+    <div class="card dashboard-card mb-3 mb-md-4">
+        <div class="card-body p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small fw-bold text-uppercase text-muted" style="letter-spacing: 0.04em;">
+                    <i class="bi bi-calendar-check me-1 text-primary"></i>
+                    Acumulado em períodos pré-definidos
+                </span>
+                <span class="small text-muted">
+                    Pulsos: <strong id="pulsos">--</strong>
+                </span>
+            </div>
 
-        <!-- Gráfico -->
-        <div class="col-12 col-lg-8 order-1 order-lg-2">
-            <div class="card dashboard-card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2 mb-3">
-                        <div>
-                            <h5 class="card-title mb-0">
-                                <i class="bi bi-bar-chart me-2"></i>
-                                Precipitação
-                            </h5>
-                            <small class="text-muted">Volume acumulado por período</small>
-                        </div>
-
-                        <select id="periodo-grafico" class="form-select form-select-sm w-auto-sm">
-                            <option value="24h">Últimas 24 horas</option>
-                            <option value="7d">Últimos 7 dias</option>
-                            <option value="30d">Últimos 30 dias</option>
-                        </select>
-                    </div>
-
-                    <div id="grafico-loading" class="text-center text-muted py-5 d-none">
-                        <div class="spinner-border" role="status"></div>
-                        <div class="mt-2">Carregando gráfico...</div>
-                    </div>
-
-                    <div id="grafico-erro" class="alert alert-danger d-none"></div>
-
-                    <div class="chart-container">
-                        <canvas id="grafico-chuva"></canvas>
-                    </div>
+            <div class="period-strip">
+                <div class="period-pill">
+                    <div class="period-pill-label">7 dias</div>
+                    <div id="chuva-7d" class="period-pill-value">--</div>
+                </div>
+                <div class="period-pill">
+                    <div class="period-pill-label">30 dias</div>
+                    <div id="chuva-30d" class="period-pill-value">--</div>
+                </div>
+                <div class="period-pill">
+                    <div class="period-pill-label">Total</div>
+                    <div id="chuva-total" class="period-pill-value text-success">--</div>
                 </div>
             </div>
         </div>
-
-        <!-- Última leitura -->
-        <div class="col-12 col-lg-4 order-2 order-lg-1">
-            <div class="card dashboard-card shadow-sm h-100">
-                <div class="card-body">
-                    <h5 class="card-title mb-3">
-                        <i class="bi bi-activity me-2"></i>
-                        Última leitura
-                    </h5>
-
-                    <div class="text-muted small mb-1">Data e hora</div>
-                    <div id="ultima-leitura" class="last-reading mb-3">--</div>
-
-                    <hr>
-
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="text-muted">Pulsos registrados</span>
-                        <strong id="pulsos" class="fs-5">--</strong>
-                    </div>
-                </div>
-            </div>
-        </div>
-
     </div>
 
-    <!-- Filtro de período -->
-    <div class="card dashboard-card shadow-sm mb-3">
-        <div class="card-body">
-            <div class="d-flex align-items-center mb-3">
-                <i class="bi bi-calendar-range fs-4 text-primary me-2"></i>
+    <!-- Gráfico de precipitação -->
+    <div class="card dashboard-card mb-3 mb-md-4">
+        <div class="card-body p-3 p-md-4">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-3 mb-3">
                 <div>
-                    <h5 class="card-title mb-0">Volume por período</h5>
-                    <small class="text-muted">Informe início e fim para calcular o acumulado.</small>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <h5 class="card-title mb-0 fw-bold">
+                            <i class="bi bi-bar-chart-fill me-2 text-primary"></i>
+                            Precipitação
+                        </h5>
+                        <span id="total-grafico" class="badge rounded-pill text-bg-light border text-primary fw-semibold">
+                            Total: --
+                        </span>
+                    </div>
+                    <small class="text-muted">Distribuição no período selecionado</small>
+                </div>
+
+                <div class="segmented-control" role="group" aria-label="Período do gráfico">
+                    <button type="button" class="btn btn-periodo-grafico active" data-periodo="24h">24h</button>
+                    <button type="button" class="btn btn-periodo-grafico" data-periodo="7d">7 dias</button>
+                    <button type="button" class="btn btn-periodo-grafico" data-periodo="30d">30 dias</button>
                 </div>
             </div>
 
-            <div class="row g-3 align-items-end">
+            <div id="grafico-loading" class="text-center text-muted py-5 d-none">
+                <div class="spinner-border text-primary" role="status"></div>
+                <div class="mt-2 small">Carregando gráfico...</div>
+            </div>
+
+            <div id="grafico-erro" class="alert alert-danger d-none"></div>
+
+            <div class="chart-container">
+                <canvas id="grafico-chuva"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Calculadora de volume por período -->
+    <div class="card dashboard-card mb-3">
+        <div class="card-body p-3 p-md-4">
+            <div class="d-flex align-items-center mb-3">
+                <i class="bi bi-sliders fs-4 text-primary me-2"></i>
+                <div>
+                    <h5 class="card-title mb-0 fw-bold">Consultar período</h5>
+                    <small class="text-muted">Escolha um atalho rápido ou defina início e fim.</small>
+                </div>
+            </div>
+
+            <!-- Atalhos rápidos -->
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="btn btn-outline-primary quick-chip btn-atalho-periodo" data-horas="6">
+                    Últimas 6h
+                </button>
+                <button type="button" class="btn btn-outline-primary quick-chip btn-atalho-periodo" data-horas="24">
+                    Últimas 24h
+                </button>
+                <button type="button" class="btn btn-outline-primary quick-chip btn-atalho-periodo" data-horas="168">
+                    Últimos 7 dias
+                </button>
+                <button type="button" class="btn btn-outline-primary quick-chip btn-atalho-periodo" data-horas="720">
+                    Últimos 30 dias
+                </button>
+            </div>
+
+            <div class="row g-2 g-md-3 align-items-end">
                 <div class="col-12 col-md-5">
-                    <label for="periodo-inicio" class="form-label fw-semibold">Início</label>
+                    <label for="periodo-inicio" class="form-label small fw-semibold text-muted mb-1">Início</label>
                     <input type="datetime-local" id="periodo-inicio" class="form-control">
                 </div>
 
                 <div class="col-12 col-md-5">
-                    <label for="periodo-fim" class="form-label fw-semibold">Fim</label>
+                    <label for="periodo-fim" class="form-label small fw-semibold text-muted mb-1">Fim</label>
                     <input type="datetime-local" id="periodo-fim" class="form-control">
                 </div>
 
@@ -203,7 +236,7 @@
 
             <div id="resultado-periodo" class="alert alert-primary mt-3 mb-0 d-none">
                 <div class="d-flex align-items-center">
-                    <i class="bi bi-cloud-rain fs-2 me-3"></i>
+                    <i class="bi bi-cloud-rain-fill fs-2 me-3"></i>
                     <div>
                         <div class="small">Precipitação acumulada no período</div>
                         <div id="volume-periodo" class="fs-3 fw-bold">-- mm</div>
