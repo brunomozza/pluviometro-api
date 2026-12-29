@@ -1,29 +1,33 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from django.urls import reverse_lazy
+
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import transaction
 from django.db.models import Max, Sum
+from django.db.models.functions import TruncDay, TruncHour
+from django.shortcuts import render
+from django.urls import reverse_lazy
 from django.utils import timezone
+from django.views.generic import DeleteView, ListView
 from rest_framework import status
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from django.shortcuts import render
-from django.views.generic import ListView, DeleteView
-from .models import Leitura
-from .serializers import LeituraSerializer
 
-# ==========================================================
-# CONFIGURAÇÕES DE FUSO
-# ==========================================================
+from .models import Leitura
+from .permissions import HasValidAPIKey
+from .serializers import LeituraSerializer
 
 FUSO_BRASIL = ZoneInfo("America/Sao_Paulo")
 
 
 # ==========================================================
-# LISTAGEM DE LEITURAS
+# VIEWS HTML (DASHBOARD)
 # ==========================================================
 
-class ListaLeiturasView(ListView):
 
+class ListaLeiturasView(ListView):
     model = Leitura
     template_name = "pluviometro/leituras/lista.html"
     context_object_name = "leituras"
@@ -31,392 +35,211 @@ class ListaLeiturasView(ListView):
 
     def get_queryset(self):
         dispositivo = self.request.GET.get("dispositivo")
-
         queryset = Leitura.objects.all().order_by("-data_hora")
-
         if dispositivo:
-            queryset = queryset.filter(
-                dispositivo=dispositivo
-            )
-
+            queryset = queryset.filter(dispositivo=dispositivo)
         return queryset
 
 
-# ==========================================================
-# DELETE DE LEITURA
-# ==========================================================
-
-class DeleteLeituraView(DeleteView):
-
+class DeleteLeituraView(LoginRequiredMixin, DeleteView):
     model = Leitura
-    template_name = (
-        "pluviometro/leituras/"
-        "confirmar_exclusao.html"
-    )
+    template_name = "pluviometro/leituras/confirmar_exclusao.html"
     success_url = reverse_lazy("lista_leituras")
 
     def get_success_url(self):
         dispositivo = self.request.GET.get("dispositivo")
-
         if dispositivo:
             return f"{reverse_lazy('lista_leituras')}?dispositivo={dispositivo}"
-
         return reverse_lazy("lista_leituras")
 
+
+def dashboard(request):
+    return render(request, "pluviometro/dashboard.html")
+
+
 # ==========================================================
-# GET /api/pluviometros/
+# ENDPOINTS DA API
 # ==========================================================
+
 
 class PluviometrosView(APIView):
+    """GET /api/pluviometros/ - Lista dispositivos distintos."""
 
     def get(self, request):
-
         dispositivos = (
-            Leitura.objects
-            .values("dispositivo")
+            Leitura.objects.values("dispositivo")
             .distinct()
             .order_by("dispositivo")
         )
-
         return Response(dispositivos)
 
 
-# ==========================================================
-# GET /api/leituras/
-# POST /api/leituras/
-# ==========================================================
-
 class LeiturasView(APIView):
+    """
+    GET /api/leituras/ - Lista leituras com paginação e filtro opcional por dispositivo.
+    POST /api/leituras/ - Registra uma leitura ou lote de leituras (requer X-API-Key).
+    """
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [HasValidAPIKey()]
+        return [AllowAny()]
 
     def get(self, request):
-
         dispositivo = request.GET.get("dispositivo")
-
-        queryset = Leitura.objects.all()
-
+        queryset = Leitura.objects.all().order_by("-data_hora")
         if dispositivo:
-            queryset = queryset.filter(
-                dispositivo=dispositivo
-            )
+            queryset = queryset.filter(dispositivo=dispositivo)
 
-        queryset = queryset.order_by(
-            "-data_hora"
-        )
-
-        serializer = LeituraSerializer(
-            queryset,
-            many=True
-        )
-
-        return Response(serializer.data)
+        paginator = PageNumberPagination()
+        page = paginator.paginate_queryset(queryset, request, view=self)
+        serializer = LeituraSerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
 
     def post(self, request):
+        if isinstance(request.data, list):
+            return self._criar_lote(request.data)
+        return self._criar_unica(request.data)
 
-        serializer = LeituraSerializer(
-            data=request.data
-        )
+    def _buscar_existente(self, payload):
+        if not isinstance(payload, dict):
+            return None
+        key = payload.get("idempotency_key")
+        if isinstance(key, str):
+            key = key.strip()
+        if key:
+            return Leitura.objects.filter(idempotency_key=key).first()
+        return None
 
+    def _criar_unica(self, payload):
+        existente = self._buscar_existente(payload)
+        if existente is not None:
+            return Response(
+                LeituraSerializer(existente).data,
+                status=status.HTTP_200_OK,
+            )
+
+        serializer = LeituraSerializer(data=payload)
         if serializer.is_valid():
-
             leitura = serializer.save()
-
             return Response(
                 LeituraSerializer(leitura).data,
-                status=status.HTTP_201_CREATED
+                status=status.HTTP_201_CREATED,
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def _criar_lote(self, payloads):
+        if not payloads:
+            return Response(
+                {"erro": "O lote de leituras não pode estar vazio."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-        return Response(
-            serializer.errors,
-            status=status.HTTP_400_BAD_REQUEST
+        resultados = []
+        criados = 0
+        novos_serializers = []
+        chaves_vistas = set()
+
+        for idx, item in enumerate(payloads):
+            if not isinstance(item, dict):
+                return Response(
+                    {"erro": f"Item {idx} inválido: esperado objeto JSON."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            existente = self._buscar_existente(item)
+            if existente is not None:
+                resultados.append(LeituraSerializer(existente).data)
+                continue
+
+            key = item.get("idempotency_key")
+            key = key.strip() if isinstance(key, str) else None
+            if key:
+                if key in chaves_vistas:
+                    continue
+                chaves_vistas.add(key)
+
+            serializer = LeituraSerializer(data=item)
+            if not serializer.is_valid():
+                return Response(
+                    {"indice": idx, "erros": serializer.errors},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            novos_serializers.append(serializer)
+
+        with transaction.atomic():
+            for serializer in novos_serializers:
+                leitura = serializer.save()
+                resultados.append(LeituraSerializer(leitura).data)
+                criados += 1
+
+        http_status = (
+            status.HTTP_201_CREATED if criados > 0 else status.HTTP_200_OK
         )
+        return Response(resultados, status=http_status)
 
-
-# ==========================================================
-# GET /api/leituras/resumo/
-#
-# Exemplo:
-#
-# /api/leituras/resumo/?dispositivo=PLUVIO-001
-# ==========================================================
 
 class ResumoLeiturasView(APIView):
+    """GET /api/leituras/resumo/?dispositivo=PLUVIO-001"""
 
     def get(self, request):
-
-        dispositivo = request.GET.get(
-            "dispositivo"
-        )
-
+        dispositivo = request.GET.get("dispositivo")
         if not dispositivo:
-
             return Response(
-                {
-                    "erro": "Informe o dispositivo."
-                },
-                status=status.HTTP_400_BAD_REQUEST
+                {"erro": "Informe o dispositivo."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # ==================================================
-        # HORA ATUAL EM SÃO PAULO
-        # ==================================================
-
         agora = timezone.now()
-
-        agora_local = timezone.localtime(
-            agora,
-            FUSO_BRASIL
-        )
-
-        # ==================================================
-        # INÍCIO DO DIA
-        # ==================================================
+        agora_local = timezone.localtime(agora, FUSO_BRASIL)
 
         inicio_dia_local = agora_local.replace(
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0
+            hour=0, minute=0, second=0, microsecond=0
         )
-
-        inicio_dia = inicio_dia_local.astimezone(
-            timezone.get_current_timezone()
-        )
-
-        # ==================================================
-        # ÚLTIMA HORA
-        # ==================================================
-
-        inicio_hora = agora - timedelta(
-            hours=1
-        )
-
-        # ==================================================
-        # INÍCIO DO MÊS
-        # ==================================================
-
+        inicio_dia = inicio_dia_local.astimezone(timezone.get_current_timezone())
+        inicio_hora = agora - timedelta(hours=1)
         inicio_mes_local = agora_local.replace(
-            day=1,
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0
+            day=1, hour=0, minute=0, second=0, microsecond=0
         )
+        inicio_mes = inicio_mes_local.astimezone(timezone.get_current_timezone())
 
-        inicio_mes = inicio_mes_local.astimezone(
-            timezone.get_current_timezone()
-        )
-
-        # ==================================================
-        # BASE
-        # ==================================================
-
-        base = Leitura.objects.filter(
-            dispositivo=dispositivo
-        )
-
-        # ==================================================
-        # CHUVA HOJE
-        # ==================================================
-
-        hoje = base.filter(
-            data_hora__gte=inicio_dia
-        ).aggregate(
+        base = Leitura.objects.filter(dispositivo=dispositivo)
+        hoje = base.filter(data_hora__gte=inicio_dia).aggregate(total=Sum("chuva_mm"))
+        ultima_hora = base.filter(data_hora__gte=inicio_hora).aggregate(
             total=Sum("chuva_mm")
         )
-
-        # ==================================================
-        # CHUVA ÚLTIMA HORA
-        # ==================================================
-
-        ultima_hora = base.filter(
-            data_hora__gte=inicio_hora
-        ).aggregate(
-            total=Sum("chuva_mm")
-        )
-
-        # ==================================================
-        # CHUVA NO MÊS
-        # ==================================================
-
-        mes = base.filter(
-            data_hora__gte=inicio_mes
-        ).aggregate(
-            total=Sum("chuva_mm")
-        )
-
-        # ==================================================
-        # TOTAL HISTÓRICO
-        # ==================================================
-
+        mes = base.filter(data_hora__gte=inicio_mes).aggregate(total=Sum("chuva_mm"))
         total = base.aggregate(
             pulsos=Sum("pulsos"),
             chuva=Sum("chuva_mm"),
-            ultima_leitura=Max("data_hora")
+            ultima_leitura=Max("data_hora"),
         )
 
-        # ==================================================
-        # CONVERTER ÚLTIMA LEITURA
-        # PARA AMERICA/SAO_PAULO
-        # ==================================================
-
-        ultima_leitura = total[
-            "ultima_leitura"
-        ]
-
+        ultima_leitura = total["ultima_leitura"]
         ultima_leitura_formatada = None
-
         if ultima_leitura:
-
-            ultima_leitura_local = timezone.localtime(
-                ultima_leitura,
-                FUSO_BRASIL
+            ultima_leitura_local = timezone.localtime(ultima_leitura, FUSO_BRASIL)
+            ultima_leitura_formatada = ultima_leitura_local.strftime(
+                "%d/%m/%Y %H:%M:%S"
             )
-
-            ultima_leitura_formatada = (
-                ultima_leitura_local.strftime(
-                    "%d/%m/%Y %H:%M:%S"
-                )
-            )
-
-        # ==================================================
-        # RESPOSTA
-        # ==================================================
 
         return Response(
             {
                 "dispositivo": dispositivo,
-
-                "chuva_hoje": float(
-                    hoje["total"] or 0
-                ),
-
-                "chuva_ultima_hora": float(
-                    ultima_hora["total"] or 0
-                ),
-
-                "chuva_mes": float(
-                    mes["total"] or 0
-                ),
-
+                "chuva_hoje": float(hoje["total"] or 0),
+                "chuva_ultima_hora": float(ultima_hora["total"] or 0),
+                "chuva_mes": float(mes["total"] or 0),
                 "pulsos": total["pulsos"] or 0,
-
-                "chuva_total": float(
-                    total["chuva"] or 0
-                ),
-
-                "ultima_leitura":
-                    ultima_leitura_formatada
+                "chuva_total": float(total["chuva"] or 0),
+                "ultima_leitura": ultima_leitura_formatada,
             }
         )
 
 
-# ==========================================================
-# GET /api/leituras/hoje/
-# ==========================================================
-
-class LeiturasHojeView(APIView):
-
-    def get(self, request):
-
-        dispositivo = request.GET.get(
-            "dispositivo"
-        )
-
-        agora = timezone.now()
-
-        agora_local = timezone.localtime(
-            agora,
-            FUSO_BRASIL
-        )
-
-        inicio_dia_local = agora_local.replace(
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0
-        )
-
-        inicio_dia = inicio_dia_local.astimezone(
-            timezone.get_current_timezone()
-        )
-
-        queryset = Leitura.objects.filter(
-            data_hora__gte=inicio_dia
-        )
-
-        if dispositivo:
-
-            queryset = queryset.filter(
-                dispositivo=dispositivo
-            )
-
-        queryset = queryset.order_by(
-            "-data_hora"
-        )
-
-        serializer = LeituraSerializer(
-            queryset,
-            many=True
-        )
-
-        return Response(
-            serializer.data
-        )
-
-
-# ==========================================================
-# GET /api/leituras/historico/
-# ==========================================================
-
-class HistoricoLeiturasView(APIView):
-
-    def get(self, request):
-
-        dispositivo = request.GET.get(
-            "dispositivo"
-        )
-
-        queryset = Leitura.objects.all()
-
-        if dispositivo:
-
-            queryset = queryset.filter(
-                dispositivo=dispositivo
-            )
-
-        queryset = queryset.order_by(
-            "-data_hora"
-        )
-
-        serializer = LeituraSerializer(
-            queryset,
-            many=True
-        )
-
-        return Response(
-            serializer.data
-        )
-
-
-from django.utils import timezone
-from django.db.models import Sum
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-
-from datetime import datetime
-from zoneinfo import ZoneInfo
-
-from .models import Leitura
-
-
-FUSO_BRASIL = ZoneInfo("America/Sao_Paulo")
-
-
 class VolumePeriodoView(APIView):
+    """GET /api/leituras/periodo/?dispositivo=...&inicio=...&fim=..."""
 
     def get(self, request):
-
         dispositivo = request.query_params.get("dispositivo")
         inicio = request.query_params.get("inicio")
         fim = request.query_params.get("fim")
@@ -424,207 +247,104 @@ class VolumePeriodoView(APIView):
         if not dispositivo:
             return Response(
                 {"erro": "Informe o dispositivo."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if not inicio or not fim:
             return Response(
                 {"erro": "Informe início e fim do período."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
-
             inicio = datetime.fromisoformat(inicio)
             fim = datetime.fromisoformat(fim)
 
-            # Define o fuso caso o datetime venha sem timezone
             if timezone.is_naive(inicio):
-                inicio = inicio.replace(
-                    tzinfo=FUSO_BRASIL
-                )
-
+                inicio = inicio.replace(tzinfo=FUSO_BRASIL)
             if timezone.is_naive(fim):
-                fim = fim.replace(
-                    tzinfo=FUSO_BRASIL
-                )
-
+                fim = fim.replace(tzinfo=FUSO_BRASIL)
         except ValueError:
-
             return Response(
                 {"erro": "Formato de data inválido."},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if inicio >= fim:
-
             return Response(
-                {
-                    "erro":
-                    "A data inicial deve ser anterior à data final."
-                },
-                status=status.HTTP_400_BAD_REQUEST
+                {"erro": "A data inicial deve ser anterior à data final."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         leituras = Leitura.objects.filter(
             dispositivo=dispositivo,
             data_hora__gte=inicio,
-            data_hora__lt=fim
+            data_hora__lt=fim,
         )
-
-        resultado = leituras.aggregate(
-            total=Sum("chuva_mm")
-        )
-
+        resultado = leituras.aggregate(total=Sum("chuva_mm"))
         total = resultado["total"] or 0
 
-        return Response({
-            "dispositivo": dispositivo,
-            "inicio": inicio.astimezone(
-                FUSO_BRASIL
-            ).strftime("%d/%m/%Y %H:%M:%S"),
-
-            "fim": fim.astimezone(
-                FUSO_BRASIL
-            ).strftime("%d/%m/%Y %H:%M:%S"),
-
-            "chuva_mm": float(total),
-            "quantidade_leituras": leituras.count(),
-        })
-
-
-from datetime import timedelta
-
-from django.db.models import Sum
-from django.db.models.functions import TruncHour, TruncDay
-from django.utils import timezone
-
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-
-from .models import Leitura
+        return Response(
+            {
+                "dispositivo": dispositivo,
+                "inicio": inicio.astimezone(FUSO_BRASIL).strftime("%d/%m/%Y %H:%M:%S"),
+                "fim": fim.astimezone(FUSO_BRASIL).strftime("%d/%m/%Y %H:%M:%S"),
+                "chuva_mm": float(total),
+                "quantidade_leituras": leituras.count(),
+            }
+        )
 
 
 class GraficoLeiturasView(APIView):
+    """GET /api/leituras/grafico/?dispositivo=PLUVIO-001&periodo=24h|7d|30d"""
 
     def get(self, request):
-
-        dispositivo = request.query_params.get(
-            "dispositivo",
-            "PLUVIO-001"
-        )
-
-        periodo = request.query_params.get(
-            "periodo",
-            "24h"
-        )
-
+        dispositivo = request.query_params.get("dispositivo", "PLUVIO-001")
+        periodo = request.query_params.get("periodo", "24h")
         agora = timezone.now()
 
-
-        # ------------------------------------------
-        # Define período
-        # ------------------------------------------
-
         if periodo == "24h":
-
             inicio = agora - timedelta(hours=24)
-
-            truncacao = TruncHour(
-                "data_hora"
-            )
-
+            truncacao = TruncHour("data_hora", tzinfo=FUSO_BRASIL)
         elif periodo == "7d":
-
             inicio = agora - timedelta(days=7)
-
-            truncacao = TruncDay(
-                "data_hora"
-            )
-
+            truncacao = TruncDay("data_hora", tzinfo=FUSO_BRASIL)
         elif periodo == "30d":
-
             inicio = agora - timedelta(days=30)
-
-            truncacao = TruncDay(
-                "data_hora"
-            )
-
+            truncacao = TruncDay("data_hora", tzinfo=FUSO_BRASIL)
         else:
-
             return Response(
-                {
-                    "erro":
-                    "Período inválido."
-                },
-                status=status.HTTP_400_BAD_REQUEST
+                {"erro": "Período inválido."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
-
-
-        # ------------------------------------------
-        # Consulta
-        # ------------------------------------------
 
         dados = (
-            Leitura.objects
-            .filter(
+            Leitura.objects.filter(
                 dispositivo=dispositivo,
                 data_hora__gte=inicio,
-                data_hora__lte=agora
+                data_hora__lte=agora,
             )
-            .annotate(
-                periodo=truncacao
-            )
+            .annotate(periodo=truncacao)
             .values("periodo")
-            .annotate(
-                chuva_mm=Sum("chuva_mm")
-            )
+            .annotate(chuva_mm=Sum("chuva_mm"))
             .order_by("periodo")
         )
 
-
-        # ------------------------------------------
-        # Formata resposta
-        # ------------------------------------------
-
         resultado = []
-
         for item in dados:
-
-            data = timezone.localtime(
-                item["periodo"]
+            data = timezone.localtime(item["periodo"], FUSO_BRASIL)
+            label = data.strftime("%d/%m %H:%M") if periodo == "24h" else data.strftime("%d/%m")
+            resultado.append(
+                {
+                    "periodo": label,
+                    "chuva_mm": float(item["chuva_mm"] or 0),
+                }
             )
 
-            if periodo == "24h":
-
-                label = data.strftime(
-                    "%d/%m %H:%M"
-                )
-
-            else:
-
-                label = data.strftime(
-                    "%d/%m"
-                )
-
-
-            resultado.append({
-                "periodo": label,
-                "chuva_mm": float(
-                    item["chuva_mm"] or 0
-                )
-            })
-
-
-        return Response({
-            "dispositivo": dispositivo,
-            "periodo": periodo,
-            "dados": resultado
-        })
-
-def dashboard(request):
-    return render(
-        request,
-        "pluviometro/dashboard.html"
-    )
+        return Response(
+            {
+                "dispositivo": dispositivo,
+                "periodo": periodo,
+                "dados": resultado,
+            }
+        )
