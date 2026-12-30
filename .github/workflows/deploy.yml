@@ -54,7 +54,11 @@ jobs:
             fi
             if [ -f docker-compose.yml ] || [ -f compose.yml ] || [ -f compose.yaml ]; then
               docker compose up -d --build
+            elif [ -f ../docker-compose.yml ] || [ -f ../compose.yml ] || [ -f ../compose.yaml ]; then
+              cd ..
+              docker compose up -d --build
             else
-              echo "Arquivo docker-compose não encontrado em $APP_DIR."
+              echo "Arquivo docker-compose não encontrado em $APP_DIR nem na pasta pai."
+              ls -la "$APP_DIR" ..
               exit 1
             fi
