@@ -6,7 +6,7 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'pluviometro/css/dashboard.css' %}">
+<link rel="stylesheet" href="{% static 'pluviometro/css/dashboard.css' %}?v=2">
 {% endblock %}
 
 {% block content %}
@@ -261,5 +261,5 @@
 
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js"></script>
-<script src="{% static 'pluviometro/js/dashboard.js' %}"></script>
+<script src="{% static 'pluviometro/js/dashboard.js' %}?v=2"></script>
 {% endblock %}
