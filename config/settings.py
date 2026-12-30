@@ -162,6 +162,8 @@ STATIC_URL = "/pluviometro/static/"
 
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+WHITENOISE_STATIC_PREFIX = "/static/"
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
