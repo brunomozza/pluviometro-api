@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import get_script_prefix, reverse, set_script_prefix
 from django.utils import timezone
@@ -122,10 +123,15 @@ class LeiturasAPITests(TestCase):
         self.assertIn("pulsos", resp.data)
         self.assertIn("chuva_mm", resp.data)
 
-    def test_get_leituras_retorna_paginado(self):
+    def test_get_leituras_exige_login_e_retorna_paginado(self):
         Leitura.objects.create(dispositivo="PLUVIO-001", pulsos=1, chuva_mm=Decimal("0.250"))
         Leitura.objects.create(dispositivo="PLUVIO-002", pulsos=2, chuva_mm=Decimal("0.500"))
 
+        resp_anon = self.client.get(f"{self.url_leituras}?dispositivo=PLUVIO-001")
+        self.assertEqual(resp_anon.status_code, status.HTTP_403_FORBIDDEN)
+
+        user = get_user_model().objects.create_user(username="admin", password="123")
+        self.client.force_authenticate(user=user)
         resp = self.client.get(f"{self.url_leituras}?dispositivo=PLUVIO-001")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual(resp.data["count"], 1)
@@ -183,6 +189,11 @@ class LeiturasAPITests(TestCase):
         self.assertEqual(resp_dash.status_code, status.HTTP_200_OK)
         self.assertContains(resp_dash, "chuva-hoje")
 
+        resp_lista_anon = self.client.get(reverse("lista_leituras"))
+        self.assertEqual(resp_lista_anon.status_code, status.HTTP_302_FOUND)
+
+        user = get_user_model().objects.create_user(username="viewer", password="123")
+        self.client.force_login(user)
         resp_lista = self.client.get(reverse("lista_leituras"))
         self.assertEqual(resp_lista.status_code, status.HTTP_200_OK)
         self.assertContains(resp_lista, "PLUVIO-001")
@@ -243,6 +254,8 @@ class LeiturasAPITests(TestCase):
             )
             self.assertFalse(resp.data["confirmada"])
 
+        user = get_user_model().objects.create_user(username="auditor", password="123")
+        self.client.force_login(user)
         resp_isolados = self.client.get(f"{reverse('lista_leituras')}?status=isolados")
         self.assertEqual(resp_isolados.status_code, status.HTTP_200_OK)
         self.assertContains(resp_isolados, "Pulso isolado")
