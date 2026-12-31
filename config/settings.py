@@ -173,3 +173,5 @@ MAILERS = {
 }
 
 FORCE_SCRIPT_NAME = '/pluviometro'
+
+LOGIN_URL = "admin:login"
