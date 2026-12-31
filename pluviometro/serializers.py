@@ -21,8 +21,9 @@ class LeituraSerializer(serializers.ModelSerializer):
             "chuva_mm",
             "data_hora",
             "idempotency_key",
+            "confirmada",
         ]
-        read_only_fields = ["id"]
+        read_only_fields = ["id", "confirmada"]
 
     def validate_idempotency_key(self, value):
         if value is None:

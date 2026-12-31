@@ -29,7 +29,7 @@
     <div class="card dashboard-card shadow-sm mb-3 mb-md-4">
         <div class="card-body">
             <form method="get" class="row g-2 g-md-3">
-                <div class="col-12 col-md-6">
+                <div class="col-12 col-md-4">
                     <label for="dispositivo" class="form-label fw-semibold">Dispositivo</label>
                     <input
                         type="text"
@@ -41,14 +41,23 @@
                     >
                 </div>
 
-                <div class="col-6 col-md-3 d-flex align-items-end">
+                <div class="col-12 col-md-4">
+                    <label for="status" class="form-label fw-semibold">Tipo</label>
+                    <select id="status" name="status" class="form-select">
+                        <option value="" {% if not request.GET.status %}selected{% endif %}>Todas as leituras</option>
+                        <option value="confirmadas" {% if request.GET.status == 'confirmadas' %}selected{% endif %}>Apenas chuva confirmada</option>
+                        <option value="isolados" {% if request.GET.status == 'isolados' %}selected{% endif %}>Pulsos isolados (descartados)</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-2 d-flex align-items-end">
                     <button type="submit" class="btn btn-primary w-100">
                         <i class="bi bi-search me-1"></i>
                         Filtrar
                     </button>
                 </div>
 
-                <div class="col-6 col-md-3 d-flex align-items-end">
+                <div class="col-6 col-md-2 d-flex align-items-end">
                     <a href="{% url 'lista_leituras' %}" class="btn btn-outline-secondary w-100">
                         Limpar
                     </a>
@@ -63,7 +72,14 @@
         <div class="card dashboard-card shadow-sm">
             <div class="card-body p-3">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <strong class="text-dark">{{ leitura.dispositivo }}</strong>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <strong class="text-dark">{{ leitura.dispositivo }}</strong>
+                        {% if leitura.confirmada %}
+                        <span class="badge text-bg-success-subtle text-success border border-success-subtle">Confirmada</span>
+                        {% else %}
+                        <span class="badge text-bg-warning-subtle text-warning border border-warning-subtle">Pulso isolado</span>
+                        {% endif %}
+                    </div>
                     <span class="badge text-bg-primary fs-6">
                         {{ leitura.chuva_mm|floatformat:3 }} mm
                     </span>
@@ -112,6 +128,7 @@
                             <th>Dispositivo</th>
                             <th>Pulsos</th>
                             <th>Chuva</th>
+                            <th>Status</th>
                             <th>Data/Hora</th>
                             <th class="text-end">Ações</th>
                         </tr>
@@ -124,6 +141,13 @@
                             <td><strong>{{ leitura.dispositivo }}</strong></td>
                             <td>{{ leitura.pulsos }}</td>
                             <td>{{ leitura.chuva_mm|floatformat:3 }} mm</td>
+                            <td>
+                                {% if leitura.confirmada %}
+                                <span class="badge text-bg-success">Confirmada</span>
+                                {% else %}
+                                <span class="badge text-bg-warning">Pulso isolado</span>
+                                {% endif %}
+                            </td>
                             <td>{{ leitura.data_hora|date:"d/m/Y H:i:s" }}</td>
                             <td class="text-end">
                                 <a
@@ -137,7 +161,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-5">
+                            <td colspan="7" class="text-center text-muted py-5">
                                 <i class="bi bi-inbox fs-2 d-block mb-2"></i>
                                 Nenhuma leitura encontrada.
                             </td>
@@ -157,7 +181,7 @@
             <li class="page-item">
                 <a
                     class="page-link"
-                    href="?page={{ page_obj.previous_page_number }}{% if request.GET.dispositivo %}&dispositivo={{ request.GET.dispositivo }}{% endif %}"
+                    href="?page={{ page_obj.previous_page_number }}{% if request.GET.dispositivo %}&dispositivo={{ request.GET.dispositivo }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}"
                 >
                     Anterior
                 </a>
@@ -174,7 +198,7 @@
             <li class="page-item">
                 <a
                     class="page-link"
-                    href="?page={{ page_obj.next_page_number }}{% if request.GET.dispositivo %}&dispositivo={{ request.GET.dispositivo }}{% endif %}"
+                    href="?page={{ page_obj.next_page_number }}{% if request.GET.dispositivo %}&dispositivo={{ request.GET.dispositivo }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}"
                 >
                     Próxima
                 </a>

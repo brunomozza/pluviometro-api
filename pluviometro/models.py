@@ -18,10 +18,12 @@ class Leitura(models.Model):
         null=True,
         blank=True,
     )
+    confirmada = models.BooleanField(default=True, db_index=True)
 
     class Meta:
         indexes = [
             models.Index(fields=["dispositivo", "-data_hora"]),
+            models.Index(fields=["dispositivo", "confirmada", "-data_hora"]),
         ]
 
     def __str__(self):

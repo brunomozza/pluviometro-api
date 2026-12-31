@@ -20,6 +20,44 @@ from .permissions import HasValidAPIKey
 from .serializers import LeituraSerializer
 
 FUSO_BRASIL = ZoneInfo("America/Sao_Paulo")
+JANELA_CONFIRMACAO = timedelta(minutes=30)
+
+
+def _registrar_leitura(serializer):
+    """
+    Classifica a leitura ao salvar:
+    - 0 pulsos -> confirmada=False
+    - 2+ pulsos -> confirmada=True (e promove leituras isoladas na janela de ±30 min)
+    - 1 pulso -> confirmada=True apenas se existir outra leitura na janela de ±30 min
+    """
+    with transaction.atomic():
+        leitura = serializer.save()
+
+        if leitura.pulsos <= 0:
+            if leitura.confirmada:
+                leitura.confirmada = False
+                leitura.save(update_fields=["confirmada"])
+            return leitura
+
+        inicio_janela = leitura.data_hora - JANELA_CONFIRMACAO
+        fim_janela = leitura.data_hora + JANELA_CONFIRMACAO
+
+        vizinhas = Leitura.objects.filter(
+            dispositivo=leitura.dispositivo,
+            pulsos__gt=0,
+            data_hora__gte=inicio_janela,
+            data_hora__lte=fim_janela,
+        ).exclude(pk=leitura.pk)
+
+        eh_confirmada = leitura.pulsos >= 2 or vizinhas.exists()
+        if eh_confirmada:
+            vizinhas.filter(confirmada=False).update(confirmada=True)
+
+        if leitura.confirmada != eh_confirmada:
+            leitura.confirmada = eh_confirmada
+            leitura.save(update_fields=["confirmada"])
+
+        return leitura
 
 
 # ==========================================================
@@ -35,9 +73,14 @@ class ListaLeiturasView(ListView):
 
     def get_queryset(self):
         dispositivo = self.request.GET.get("dispositivo")
+        status_filtro = self.request.GET.get("status")
         queryset = Leitura.objects.all().order_by("-data_hora")
         if dispositivo:
             queryset = queryset.filter(dispositivo=dispositivo)
+        if status_filtro == "confirmadas":
+            queryset = queryset.filter(confirmada=True)
+        elif status_filtro == "isolados":
+            queryset = queryset.filter(confirmada=False)
         return queryset
 
 
@@ -87,9 +130,14 @@ class LeiturasView(APIView):
 
     def get(self, request):
         dispositivo = request.GET.get("dispositivo")
+        confirmada = request.GET.get("confirmada")
         queryset = Leitura.objects.all().order_by("-data_hora")
         if dispositivo:
             queryset = queryset.filter(dispositivo=dispositivo)
+        if confirmada in ("true", "1"):
+            queryset = queryset.filter(confirmada=True)
+        elif confirmada in ("false", "0"):
+            queryset = queryset.filter(confirmada=False)
 
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
@@ -121,7 +169,7 @@ class LeiturasView(APIView):
 
         serializer = LeituraSerializer(data=payload)
         if serializer.is_valid():
-            leitura = serializer.save()
+            leitura = _registrar_leitura(serializer)
             return Response(
                 LeituraSerializer(leitura).data,
                 status=status.HTTP_201_CREATED,
@@ -169,7 +217,7 @@ class LeiturasView(APIView):
 
         with transaction.atomic():
             for serializer in novos_serializers:
-                leitura = serializer.save()
+                leitura = _registrar_leitura(serializer)
                 resultados.append(LeituraSerializer(leitura).data)
                 criados += 1
 
@@ -206,7 +254,7 @@ class ResumoLeiturasView(APIView):
         )
         inicio_mes = inicio_mes_local.astimezone(timezone.get_current_timezone())
 
-        base = Leitura.objects.filter(dispositivo=dispositivo)
+        base = Leitura.objects.filter(dispositivo=dispositivo, confirmada=True)
         hoje = base.filter(data_hora__gte=inicio_dia).aggregate(total=Sum("chuva_mm"))
         ultima_hora = base.filter(data_hora__gte=inicio_hora).aggregate(
             total=Sum("chuva_mm")
@@ -293,6 +341,7 @@ class VolumePeriodoView(APIView):
 
         leituras = Leitura.objects.filter(
             dispositivo=dispositivo,
+            confirmada=True,
             data_hora__gte=inicio,
             data_hora__lt=fim,
         )
@@ -336,6 +385,7 @@ class GraficoLeiturasView(APIView):
         dados = (
             Leitura.objects.filter(
                 dispositivo=dispositivo,
+                confirmada=True,
                 data_hora__gte=inicio,
                 data_hora__lte=agora,
             )

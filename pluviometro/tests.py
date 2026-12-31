@@ -186,3 +186,63 @@ class LeiturasAPITests(TestCase):
         resp_lista = self.client.get(reverse("lista_leituras"))
         self.assertEqual(resp_lista.status_code, status.HTTP_200_OK)
         self.assertContains(resp_lista, "PLUVIO-001")
+
+    def test_pulso_isolado_nao_entra_no_resumo_ate_ser_confirmado(self):
+        agora = timezone.now().replace(microsecond=0)
+        p1 = {
+            "dispositivo": "PLUVIO-001",
+            "pulsos": 1,
+            "chuva_mm": "0.279",
+            "data_hora": (agora - timedelta(minutes=10)).isoformat(),
+        }
+        resp1 = self.client.post(
+            self.url_leituras, p1, format="json", **self.headers_validos
+        )
+        self.assertEqual(resp1.status_code, status.HTTP_201_CREATED)
+        self.assertFalse(resp1.data["confirmada"])
+
+        resp_resumo = self.client.get(
+            f"{reverse('leituras-resumo')}?dispositivo=PLUVIO-001"
+        )
+        self.assertEqual(resp_resumo.data["chuva_total"], 0.0)
+        self.assertEqual(resp_resumo.data["pulsos"], 0)
+
+        # Segundo pulso dentro de 30 minutos confirma ambos
+        p2 = {
+            "dispositivo": "PLUVIO-001",
+            "pulsos": 1,
+            "chuva_mm": "0.279",
+            "data_hora": agora.isoformat(),
+        }
+        resp2 = self.client.post(
+            self.url_leituras, p2, format="json", **self.headers_validos
+        )
+        self.assertEqual(resp2.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(resp2.data["confirmada"])
+        self.assertTrue(Leitura.objects.get(pk=resp1.data["id"]).confirmada)
+
+        resp_resumo2 = self.client.get(
+            f"{reverse('leituras-resumo')}?dispositivo=PLUVIO-001"
+        )
+        self.assertEqual(resp_resumo2.data["pulsos"], 2)
+        self.assertAlmostEqual(resp_resumo2.data["chuva_total"], 0.558, places=3)
+
+    def test_pulsos_isolados_distantes_permanecem_descartados(self):
+        agora = timezone.now().replace(microsecond=0)
+        for delta_min in (120, 10):
+            resp = self.client.post(
+                self.url_leituras,
+                {
+                    "dispositivo": "PLUVIO-001",
+                    "pulsos": 1,
+                    "chuva_mm": "0.279",
+                    "data_hora": (agora - timedelta(minutes=delta_min)).isoformat(),
+                },
+                format="json",
+                **self.headers_validos,
+            )
+            self.assertFalse(resp.data["confirmada"])
+
+        resp_isolados = self.client.get(f"{reverse('lista_leituras')}?status=isolados")
+        self.assertEqual(resp_isolados.status_code, status.HTTP_200_OK)
+        self.assertContains(resp_isolados, "Pulso isolado")
